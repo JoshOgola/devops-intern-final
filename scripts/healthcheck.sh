@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 URL="${1:-http://localhost:8080}"
 
@@ -18,7 +18,7 @@ HTTP_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
         exit 1
     }
 
-if [[ "$HTTP_STATUS" == "200" ]]; then
+if [ "$HTTP_STATUS" = "200" ]; then
     echo "SUCCESS: Application is healthy (HTTP $HTTP_STATUS)"
     exit 0
 else
