@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  validate:
-    name: Lint, Build and Test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
 
     steps:
@@ -31,13 +31,37 @@ jobs:
       - name: Run Hadolint
         uses: hadolint/hadolint-action@v3.1.0
         with:
-          dockerfile: Dockerfile
+          dockerfile: app/Dockerfile
+
+  build:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Build Docker image
         run: |
           docker build \
+            -f app/Dockerfile \
             --build-arg BUILD_SHA="${GITHUB_SHA}" \
             -t devops-intern-final:ci .
+
+  test:
+    name: Test Application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build test image
+        run: |
+          docker build \
+            -f app/Dockerfile \
+            --build-arg BUILD_SHA="${GITHUB_SHA}" \
+            -t devops-intern-final:test .
 
       - name: Test Docker container
         run: |
@@ -46,7 +70,7 @@ jobs:
           docker run -d \
             --name devops-intern-final-ci \
             -p 8080:8080 \
-            devops-intern-final:ci
+            devops-intern-final:test
 
           cleanup() {
             docker logs devops-intern-final-ci || true
@@ -75,7 +99,7 @@ jobs:
 
   publish:
     name: Publish Image to GHCR
-    needs: validate
+    needs: [lint, build, test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -112,6 +136,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: app/Dockerfile
           push: true
           build-args: |
             BUILD_SHA=${{ github.sha }}

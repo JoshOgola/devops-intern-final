@@ -1,0 +1,35 @@
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: nomad-nginx-stdout
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nginx
+          container: nginx
+          service: nginx-app
+          nomad_alloc_id: b09b1735-5303-f846-ff67-3fbf7b8c7c51
+          stream: stdout
+          __path__: /var/log/nomad/*/alloc/logs/nginx.stdout.*
+
+  - job_name: nomad-nginx-stderr
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nginx
+          container: nginx
+          service: nginx-app
+          nomad_alloc_id: b09b1735-5303-f846-ff67-3fbf7b8c7c51
+          stream: stderr
+          __path__: /var/log/nomad/*/alloc/logs/nginx.stderr.*
