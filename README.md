@@ -101,8 +101,6 @@ Open `http://localhost:8080/` in a browser to view the application.
 For the complete CI/CD, Nomad deployment and centralized logging setup, follow the individual task sections below.
 
 
-Save with `Ctrl+O`, press `Enter`, then exit with `Ctrl+X`.
-
 This Quick Start uses five main commands and deliberately starts with the local application. The later task sections document the complete deployment and monitoring pipeline.
 
 ## Tasks
@@ -135,6 +133,8 @@ The following feature branches and pull requests were used:
 |---|---|---|
 | `feature/project-structure` | [PR #1](https://github.com/JoshOgola/devops-intern-final/pull/1) | Initial project structure and documentation |
 | `feature/linux-scripts` | [PR #2](https://github.com/JoshOgola/devops-intern-final/pull/2) | Linux scripts, NGINX containerisation and CI pipeline |
+| `feature/task7-documentation-and-final-verification` | [PR #3](https://github.com/JoshOgola/devops-intern-final/pull/3) | CI pipeline improvements, documentation and final verification |
+| `feature/final-release-verification` | [PR #4](https://github.com/JoshOgola/devops-intern-final/pull/4) | Deployment verification and monitoring documentation |
 
 ### Commit History
 
@@ -150,6 +150,10 @@ a37c97f feat: add application health check script
 a8ba9a2 ci: add GitHub Actions build test and publish pipeline
 926119f Merge pull request #2
 781a823 feat: add Nomad nginx service deployment
+525c34a feat: finalize CI pipeline and monitoring documentation
+eeb1efa Merge pull request #3
+974d22c docs: finalize deployment verification and monitoring
+9fe9c01 Merge pull request #4
 ```
 
 ### Verification
@@ -188,7 +192,7 @@ The script uses Bash strict mode (`set -euo pipefail`) and checks whether the re
 
 **2. Application Health Check — `scripts/healthcheck.sh`**
 
-The health-check script accepts a URL argument and defaults to `http://localhost:8080` when no URL is supplied.
+The health-check script is written for POSIX `sh`, uses `set -eu`, and accepts a URL argument. It defaults to `http://localhost:8080` when no URL is supplied.
 
 It verifies that the application responds with HTTP 200 and returns a non-zero exit status when the application is unreachable or returns an unexpected status.
 
@@ -263,6 +267,20 @@ Check the application homepage:
 curl -i http://localhost:8080/
 ```
 
+Confirm the application title and embedded build revision:
+
+```bash
+curl -s http://localhost:8080/ | grep -E 'DevOps Intern Final Project|Build SHA'
+```
+
+Example output from the clean-clone verification:
+
+```text
+<title>DevOps Intern Final Project</title>
+<h1>DevOps Intern Final Project</h1>
+<p>Build SHA: <span id="build-sha">9fe9c01</span></p>
+```
+
 Check the health endpoint:
 
 ```bash
@@ -280,9 +298,20 @@ The application was also tested with an invalid path, which returned HTTP 404 as
 
 ### Image Size and Container Health
 
-The resulting Docker image was approximately 19.5 MB, below the assessment's 60 MB limit.
+The image size was inspected with:
 
-The container's Docker health status was verified as healthy.
+```bash
+docker images devops-intern-final
+```
+
+Observed image measurements:
+
+| Measurement | Result |
+|---|---:|
+| Docker disk usage | 19.5 MB |
+| Image content size | 5.46 MB |
+
+The image disk usage was below the assessment's 60 MB limit. The container's Docker health status was also verified as healthy.
 
 ### Result
 
@@ -335,20 +364,17 @@ The workflow successfully published the application image to:
 
 `ghcr.io/joshogola/devops-intern-final`
 
-Published tags from the successful pipeline include:
+The final verified Nomad deployment used this immutable image tag:
 
-- `latest`
-- `sha-926119fda57464a97445e3c8e2bd3e3d9532542f`
+- `sha-eeb1efaccbfd320166c4ae715d461ba07f78b2d0`
 
-The SHA tag allows a specific build to be identified and deployed independently of the moving `latest` tag.
+The workflow also generates a `latest` tag. The commit-specific SHA tag identifies the exact image revision used by the verified deployment, independently of the moving `latest` tag.
 
 ### Pipeline Verification
 
-The GitHub Actions workflow completed successfully.
+Pull-request validation confirmed that the lint, build and test jobs passed. The publish job was skipped on pull requests by design because publishing is restricted to pushes to `main`. A successful main-branch publish produced the GHCR image used in the final Nomad deployment.
 
-[View successful GitHub Actions run](https://github.com/JoshOgola/devops-intern-final/actions/runs/48468268427)
-
-The successful run completed in approximately 43 seconds.
+[View GitHub Actions workflow runs](https://github.com/JoshOgola/devops-intern-final/actions/workflows/ci.yml)
 
 ### Result
 
@@ -656,7 +682,26 @@ GET /task6-test-missing HTTP/1.1" 404 153
 GET /task6-test-missing HTTP/1.1" 404 153
 ```
 
-This verified that Promtail successfully collected the Nomad allocation logs and Loki stored and returned the matching entries.
+This initial test verified that Promtail successfully collected the Nomad allocation logs and Loki stored and returned the matching entries.
+
+### Final Allocation-Specific Log Verification — 13 December 2026
+
+The final verification queried logs using the allocation ID from the successful Nomad redeployment (`d515b2b4-4e0b-01be-85cb-20e97d6827bf`). This ensured that the result came from the final deployed allocation rather than an earlier deployment.
+
+The query was executed against Loki's HTTP API:
+
+```bash
+START=$(date -u -d '15 minutes ago' +%s)
+END=$(date -u +%s)
+
+curl -sG 'http://127.0.0.1:3100/loki/api/v1/query_range' \
+  --data-urlencode 'query={job="nginx", nomad_alloc_id="d515b2b4-4e0b-01be-85cb-20e97d6827bf"} |= "loki-verification-test"' \
+  --data-urlencode "start=${START}" \
+  --data-urlencode "end=${END}" \
+  --data-urlencode 'limit=20'
+```
+
+The query returned the matching HTTP 404 access-log entry from the final allocation. The result included the allocation-specific label and the NGINX stdout log stream. This confirmed end-to-end log collection and querying for the final deployment.
 
 ### Grafana Verification
 
@@ -766,11 +811,6 @@ The repository contains the implementation, configuration files, scripts and doc
 
 **Important:** These limitations are honest disclosures, not failures. They demonstrate that you understand the difference between a working development environment and a production deployment.
 
-Open the README with:
-
-```bash
-nano README.md
-```
 ## Author
 
 Joshua Elaye Ogola
