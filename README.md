@@ -1,4 +1,3 @@
-
 # DevOps Intern Final Assessment
 
 [![CI](https://github.com/JoshOgola/devops-intern-final/actions/workflows/ci.yml/badge.svg)](https://github.com/JoshOgola/devops-intern-final/actions/workflows/ci.yml)
@@ -7,7 +6,7 @@
 
 **Assessment Date:** 9 December 2026
 
-**Submission Date:** 11 December 2026
+**Submission Date:** 12 December 2026
 
 ## Project Overview
 
@@ -25,7 +24,7 @@ The implementation covers:
 
 ## Project Status
 
-Tasks 1–6 implemented. Task 7 documentation and final verification are in progress.
+Tasks 1–7 implemented. Final deployment, application health, and log aggregation verified successfully.
 
 ## Architecture
 
@@ -515,6 +514,50 @@ The implementation is committed to the GitHub repository:
 - Commit: `781a823`
 - Commit message: `feat: add Nomad nginx service deployment`
 
+### Final redeployment verification — 13 December 2026
+
+After the latest changes were merged into `main`, the Nomad job was updated to deploy the published GHCR image:
+
+```text
+Image: ghcr.io/joshogola/devops-intern-final:sha-eeb1efaccbfd320166c4ae715d461ba07f78b2d0
+```
+
+The deployment completed successfully:
+
+```text
+Deployment ID = 3bbace9f
+Status        = successful
+Desired       = 1
+Placed        = 1
+Healthy       = 1
+Unhealthy     = 0
+```
+
+The new allocation reached a healthy state:
+
+```text
+Allocation ID      = d515b2b4-4e0b-01be-85cb-20e97d6827bf
+Client Status      = running
+Deployment Health  = healthy
+Dynamic Host Port  = 30667
+Container Port     = 8080
+Total Restarts     = 0
+```
+
+The application health endpoint returned `200 OK`:
+
+```bash
+curl -i http://127.0.0.1:30667/healthz
+```
+
+The deployed homepage also reported the expected build SHA:
+
+```text
+Build SHA: eeb1efaccbfd320166c4ae715d461ba07f78b2d0
+```
+
+The dynamic host port is assigned by Nomad and may differ after a future deployment.
+
 ## Task 6 — Log Aggregation with Loki, Promtail and Grafana
 
 ### Objective
@@ -658,7 +701,7 @@ The project includes:
 - A project overview and architecture diagram.
 - Prerequisites with verified tool versions.
 - A Quick Start guide for building and running the application.
-- Implementation and verification instructions for Tasks 1–6.
+- Implementation and verification instructions for Tasks 1–7.
 - Troubleshooting guidance based on issues encountered.
 - Screenshots demonstrating successful application and log verification.
 - A dedicated monitoring setup guide at `monitoring/loki_setup.md`.

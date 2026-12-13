@@ -1,7 +1,7 @@
 variable "image_tag" {
   type        = string
   description = "GHCR image tag to deploy"
-  default     = "sha-926119fda57464a97445e3c8e2bd3e3d9532542f"
+  default     = "sha-eeb1efaccbfd320166c4ae715d461ba07f78b2d0"
 }
 
 job "nginx-app" {
