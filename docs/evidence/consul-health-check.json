@@ -1,0 +1,94 @@
+[
+    {
+        "Node": {
+            "ID": "dce36483-1276-6043-32bc-65e380565d06",
+            "Node": "devops-joshua-aurora",
+            "Address": "127.0.0.1",
+            "Datacenter": "dc1",
+            "TaggedAddresses": {
+                "lan": "127.0.0.1",
+                "lan_ipv4": "127.0.0.1",
+                "wan": "127.0.0.1",
+                "wan_ipv4": "127.0.0.1"
+            },
+            "Meta": {
+                "consul-network-segment": "",
+                "consul-version": "2.1.1"
+            },
+            "CreateIndex": 15,
+            "ModifyIndex": 18
+        },
+        "Service": {
+            "ID": "_nomad-task-6d04a25f-95a1-c50e-bb55-358df481098d-group-nginx-nginx-app-http",
+            "Service": "nginx-app",
+            "Tags": [],
+            "Address": "127.0.0.1",
+            "TaggedAddresses": {
+                "lan_ipv4": {
+                    "Address": "127.0.0.1",
+                    "Port": 26633
+                },
+                "wan_ipv4": {
+                    "Address": "127.0.0.1",
+                    "Port": 26633
+                }
+            },
+            "Meta": {
+                "external-source": "nomad"
+            },
+            "Port": 26633,
+            "Weights": {
+                "Passing": 1,
+                "Warning": 1
+            },
+            "EnableTagOverride": false,
+            "Proxy": {
+                "Mode": "",
+                "MeshGateway": {},
+                "Expose": {}
+            },
+            "Connect": {},
+            "PeerName": "",
+            "CreateIndex": 102,
+            "ModifyIndex": 102
+        },
+        "Checks": [
+            {
+                "Node": "devops-joshua-aurora",
+                "CheckID": "serfHealth",
+                "Name": "Serf Health Status",
+                "Status": "passing",
+                "Notes": "",
+                "Output": "Agent alive and reachable",
+                "ServiceID": "",
+                "ServiceName": "",
+                "ServiceTags": [],
+                "Type": "",
+                "Interval": "",
+                "Timeout": "",
+                "ExposedPort": 0,
+                "Definition": {},
+                "CreateIndex": 15,
+                "ModifyIndex": 15
+            },
+            {
+                "Node": "devops-joshua-aurora",
+                "CheckID": "_nomad-check-adc607f9c8457170bcf19abde199b41e56f6936f345505bceb95c5a59e2749c1",
+                "Name": "nginx-http-health",
+                "Status": "passing",
+                "Notes": "",
+                "Output": "HTTP GET http://127.0.0.1:26633/healthz: 200 OK Output: healthy\n",
+                "ServiceID": "_nomad-task-6d04a25f-95a1-c50e-bb55-358df481098d-group-nginx-nginx-app-http",
+                "ServiceName": "nginx-app",
+                "ServiceTags": [],
+                "Type": "http",
+                "Interval": "10s",
+                "Timeout": "2s",
+                "ExposedPort": 0,
+                "Definition": {},
+                "CreateIndex": 102,
+                "ModifyIndex": 103
+            }
+        ]
+    }
+]

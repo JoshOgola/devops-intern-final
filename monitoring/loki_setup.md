@@ -48,6 +48,7 @@ monitoring/
 ├── docker-compose.yaml
 ├── loki-config.yaml
 ├── promtail-config.yaml
+├── start-monitoring.sh
 └── loki_setup.md
 ```
 
@@ -55,27 +56,42 @@ monitoring/
 
 Run all commands from the project root directory.
 
-### Step 1: Validate the Docker Compose configuration
+### Step 1: Set and validate the Nomad allocation directory
+
+```bash
+export NOMAD_ALLOC_DIR="${NOMAD_ALLOC_DIR:-$HOME/.local/share/devops-intern-final/nomad/alloc}"
+test -d "$NOMAD_ALLOC_DIR" && echo "Nomad allocation directory exists."
+```
+
+**Purpose:** Identifies the host directory containing Nomad allocation logs. The default matches the Nomad data directory used in this project. If your Nomad installation uses another location, set `NOMAD_ALLOC_DIR` to its actual allocation directory.
+
+### Step 2: Validate the Docker Compose configuration
 
 ```bash
 docker compose -f monitoring/docker-compose.yaml config
 ```
 
-**Purpose:** Checks the Compose configuration for syntax and configuration errors.
+**Purpose:** Checks the Compose configuration for syntax errors and confirms that the required allocation directory is configured.
 
 **Expected result:** Docker Compose displays the resolved configuration without errors.
 
-### Step 2: Start Loki, Promtail and Grafana
+### Step 3: Start Loki, Promtail and Grafana
 
 ```bash
-docker compose -f monitoring/docker-compose.yaml up -d
+./monitoring/start-monitoring.sh
 ```
 
-**Purpose:** Downloads the required images if necessary and starts the three monitoring services in the background.
+**Purpose:** Validates the allocation directory and starts the three monitoring services in the background.
+
+For a custom Nomad allocation directory, use:
+
+```bash
+NOMAD_ALLOC_DIR="/path/to/nomad/alloc" ./monitoring/start-monitoring.sh
+```
 
 **Expected result:** All three containers should start successfully.
 
-### Step 3: Verify the containers
+### Step 4: Verify the containers
 
 ```bash
 docker compose -f monitoring/docker-compose.yaml ps
@@ -91,7 +107,7 @@ The output should show:
 | devops-promtail | grafana/promtail:3.5.0 | Up |
 | devops-grafana | grafana/grafana:11.6.0 | Up |
 
-### Step 4: Inspect Promtail logs
+### Step 5: Inspect Promtail logs
 
 ```bash
 docker logs devops-promtail --tail 30
@@ -103,24 +119,25 @@ Look for messages indicating that Promtail has started tailing the NGINX stdout 
 
 ## 4. Promtail Log Collection Configuration
 
-Promtail collects the NGINX logs from the Nomad client allocation log directory.
+Promtail reads NGINX stdout and stderr logs from the host-side Nomad allocation directory. Docker Compose mounts the directory specified by `NOMAD_ALLOC_DIR` into the Promtail container at `/var/log/nomad` as read-only.
 
-The implementation uses the Nomad allocation's log files:
+The configuration uses wildcard paths:
 
-- `nginx.stdout.0`
-- `nginx.stderr.0`
+- `/var/log/nomad/*/alloc/logs/nginx.stdout.*`
+- `/var/log/nomad/*/alloc/logs/nginx.stderr.*`
 
-The Promtail configuration attaches the following labels:
+The wildcard allocation-directory pattern allows Promtail to discover logs from current and recreated Nomad allocations without hardcoding an allocation ID.
+
+The Promtail configuration attaches these labels:
 
 | Label | Description |
 |---|---|
-| `job` | Identifies the NGINX logging job. |
+| `job` | Identifies the NGINX logging job (`nginx`). |
 | `container` | Identifies the NGINX container. |
 | `service` | Identifies the Nomad service (`nginx-app`). |
-| `nomad_alloc_id` | Identifies the active Nomad allocation. |
 | `stream` | Identifies whether the log originated from stdout or stderr. |
 
-These labels make it possible to filter logs by application, service, allocation and output stream.
+The allocation ID is not currently configured as a Loki label. Logs can be filtered using the configured labels and log content.
 
 ## 5. Verify Loki Log Ingestion
 
@@ -148,7 +165,6 @@ Loki should return a successful response containing log streams and labels such 
 - `job="nginx"`
 - `container="nginx"`
 - `service="nginx-app"`
-- `nomad_alloc_id`
 - `stream="stdout"` or `stream="stderr"`
 
 ### Step 2: Generate an HTTP 404 log entry
@@ -231,7 +247,7 @@ Username: admin
 Password: admin
 ```
 
-Change the default password if Grafana prompts you.
+**Security warning:** These are demonstration-only credentials. Change the default password before any non-local deployment. Do not expose Grafana with these default credentials.
 
 ### Step 3: Add Loki as a data source
 
@@ -315,10 +331,10 @@ http://loki:3100
 
 ## 8. Known Limitations
 
-1. The current Promtail configuration references a specific Nomad client data directory.
-2. The current Promtail labels reference a specific Nomad allocation ID.
-3. If Nomad recreates the allocation or its data directory changes, the Promtail mount and scrape configuration must be updated.
-4. Grafana uses demonstration credentials and local storage. These settings are not suitable for production without additional security and persistence considerations.
+1. Promtail requires access to the Nomad client allocation log directory. The path is configurable through `NOMAD_ALLOC_DIR`.
+2. Promtail uses wildcard paths to discover NGINX stdout and stderr logs across allocation directories. Allocation IDs are not currently exposed as Loki labels.
+3. If the Nomad client data directory changes, set `NOMAD_ALLOC_DIR` to the new allocation directory before starting the monitoring stack.
+4. Grafana uses demonstration credentials (`admin/admin`) and local storage. Change the credentials and apply appropriate security and persistence controls before any non-local deployment.
 5. This is a single-node demonstration environment using filesystem storage and in-memory ring coordination.
 
 ## 9. Stop the Monitoring Stack
@@ -329,10 +345,10 @@ To stop the monitoring services while retaining their persistent Docker volumes,
 docker compose -f monitoring/docker-compose.yaml down
 ```
 
-To start them again:
+To start them again, use the startup script. It validates the Nomad allocation directory before launching the services:
 
 ```bash
-docker compose -f monitoring/docker-compose.yaml up -d
+./monitoring/start-monitoring.sh
 ```
 
 To remove the stack and its persistent volumes, use:

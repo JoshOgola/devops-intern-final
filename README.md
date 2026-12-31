@@ -236,7 +236,7 @@ The Docker configuration is maintained in the repository:
 
 The implementation includes:
 
-- Base image: `nginx:1.27.5-alpine3.21-slim`, pinned to a specific image digest.
+- Base image: `nginx:1.27.5-alpine3.21-slim`.
 - Custom NGINX configuration listening on port `8080`.
 - Non-root container execution using an unprivileged user.
 - Custom `/healthz` endpoint returning HTTP 200.
@@ -315,7 +315,7 @@ The image disk usage was below the assessment's 60 MB limit. The container's Doc
 
 ### Result
 
-The NGINX application was successfully containerised with a pinned base image, non-root execution, custom health monitoring and build revision identification. The resulting image met the required size limit.
+The NGINX application was successfully containerised using the specified NGINX Alpine slim image tag, non-root execution, custom health monitoring and build revision identification. The resulting image met the required size limit.
 
 ## Task 4 — Continuous Integration with GitHub Actions
 
@@ -332,31 +332,25 @@ The pipeline is triggered by:
 - Pushes to the `main` branch.
 - Pull requests targeting the `main` branch.
 
-### Pipeline Stages
+### Pipeline Jobs
 
 **1. Lint Job**
 
 - Shell script linting with ShellCheck.
 - Dockerfile linting with Hadolint.
 
-**2. Build Job**
+**2. Build, Test and Publish Job**
 
-Builds the Docker image using the GitHub commit SHA as the `BUILD_SHA` build argument.
+Builds the Docker image once using the GitHub commit SHA as the `BUILD_SHA` build argument. It starts a container from that image, checks application readiness, executes the health-check script and verifies the homepage.
 
-**3. Test Job**
+On successful pushes to `main`, the same tested image is tagged and published to GHCR. Pull requests run validation and testing but do not publish images.
 
-Builds a test image, starts the application container, checks application readiness, executes the health-check script and verifies the homepage.
-
-**4. Publish Job**
-
-Runs only after the lint, build and test jobs succeed, and only on a push to `main`.
-
-It authenticates to GHCR using the repository's `GITHUB_TOKEN` and publishes:
+The workflow authenticates to GHCR using the repository's `GITHUB_TOKEN` and publishes:
 
 - A commit-specific SHA tag.
 - A `latest` tag.
 
-The workflow uses separate permissions for validation and publishing. The publishing job receives package write permission.
+The job has package write permission, while the login and publishing steps are restricted to pushes to `main`.
 
 ### Published Container Images
 
@@ -372,7 +366,7 @@ The workflow also generates a `latest` tag. The commit-specific SHA tag identifi
 
 ### Pipeline Verification
 
-Pull-request validation confirmed that the lint, build and test jobs passed. The publish job was skipped on pull requests by design because publishing is restricted to pushes to `main`. A successful main-branch publish produced the GHCR image used in the final Nomad deployment.
+Pull-request validation confirmed that both the Lint job and the Build, Test and Publish job passed. The image publishing steps were skipped on pull requests by design because publishing is restricted to pushes to `main`. A successful main-branch run publishes the same image that passed testing to GHCR.
 
 [View GitHub Actions workflow runs](https://github.com/JoshOgola/devops-intern-final/actions/workflows/ci.yml)
 
@@ -625,6 +619,7 @@ Configuration files:
 - `monitoring/loki-config.yaml` — Loki storage, schema and retention configuration.
 - `monitoring/promtail-config.yaml` — Promtail log collection, labels and Loki destination.
 - `monitoring/docker-compose.yaml` — deployment of Loki, Promtail and Grafana.
+- `monitoring/start-monitoring.sh` — validates the Nomad allocation directory and starts the monitoring stack.
 - `monitoring/loki_setup.md` — detailed installation, configuration, verification and troubleshooting instructions.
 
 Promtail collects NGINX stdout and stderr logs from the Nomad allocation log directory and forwards them to Loki.
@@ -636,10 +631,16 @@ The following labels are attached to collected logs:
 | `job` | NGINX log job |
 | `container` | NGINX container |
 | `service` | Nomad service name |
-| `nomad_alloc_id` | Nomad allocation identifier |
 | `stream` | stdout or stderr |
 
 ### Starting the Monitoring Stack
+
+Set and validate the Nomad allocation directory:
+
+```bash
+export NOMAD_ALLOC_DIR="${NOMAD_ALLOC_DIR:-$HOME/.local/share/devops-intern-final/nomad/alloc}"
+test -d "$NOMAD_ALLOC_DIR" && echo "Nomad allocation directory exists."
+```
 
 Validate the Docker Compose configuration:
 
@@ -650,7 +651,7 @@ docker compose -f monitoring/docker-compose.yaml config
 Start the services:
 
 ```bash
-docker compose -f monitoring/docker-compose.yaml up -d
+./monitoring/start-monitoring.sh
 ```
 
 Verify that all services are running:
@@ -684,24 +685,17 @@ GET /task6-test-missing HTTP/1.1" 404 153
 
 This initial test verified that Promtail successfully collected the Nomad allocation logs and Loki stored and returned the matching entries.
 
-### Final Allocation-Specific Log Verification — 13 December 2026
+### Portable Allocation Log Discovery
 
-The final verification queried logs using the allocation ID from the successful Nomad redeployment (`d515b2b4-4e0b-01be-85cb-20e97d6827bf`). This ensured that the result came from the final deployed allocation rather than an earlier deployment.
+Promtail uses wildcard paths to discover NGINX stdout and stderr logs across Nomad allocation directories. This removes the need to hardcode a specific allocation ID in the log collection configuration.
 
-The query was executed against Loki's HTTP API:
+The current verification query uses the labels configured in Promtail:
 
-```bash
-START=$(date -u -d '15 minutes ago' +%s)
-END=$(date -u +%s)
+`{job="nginx", stream="stdout"} |= "loki-verification-test"`
 
-curl -sG 'http://127.0.0.1:3100/loki/api/v1/query_range' \
-  --data-urlencode 'query={job="nginx", nomad_alloc_id="d515b2b4-4e0b-01be-85cb-20e97d6827bf"} |= "loki-verification-test"' \
-  --data-urlencode "start=${START}" \
-  --data-urlencode "end=${END}" \
-  --data-urlencode 'limit=20'
-```
+The query can be used in Grafana Explore or Loki's HTTP API to locate matching NGINX access-log entries. Because the allocation ID is not currently attached as a Loki label, queries should filter using the configured labels and log content.
 
-The query returned the matching HTTP 404 access-log entry from the final allocation. The result included the allocation-specific label and the NGINX stdout log stream. This confirmed end-to-end log collection and querying for the final deployment.
+The earlier deployment verification dated 13 December 2026 used allocation ID `d515b2b4-4e0b-01be-85cb-20e97d6827bf`. That identifier is retained as historical deployment evidence, not as a current Promtail label.
 
 ### Grafana Verification
 
@@ -725,8 +719,8 @@ Screenshot file: `docs/screenshots/grafana-loki-explore.png`
 
 ### Known Limitations
 
-- Promtail currently references a specific Nomad client data directory and allocation ID.
-- If the Nomad allocation is recreated or the client data directory changes, the Promtail mount and scrape configuration must be updated.
+- Promtail reads from a configurable Nomad allocation directory using wildcard log-file paths, so it can discover recreated allocations without hardcoded allocation IDs.
+- The host allocation directory must be accessible to Docker. Set `NOMAD_ALLOC_DIR` when the Nomad client uses a non-default data directory.
 - Grafana uses demonstration credentials and local storage. Additional security and persistence configuration would be required for production.
 
 ### Detailed Documentation
@@ -786,8 +780,7 @@ Resolution: Unix timestamps were supplied for the query's start and end paramete
 
 The implementation is a development and assessment environment, not a production-ready deployment.
 - Nomad and Consul were operated in development mode rather than a production cluster.
-- Promtail uses a specific Nomad client data directory and allocation ID.
-- Recreated Nomad allocations may require updates to Promtail's configuration.
+- Promtail uses a configurable host-side Nomad allocation directory. Alternative Nomad data-directory locations require setting `NOMAD_ALLOC_DIR`.
 - Grafana uses demonstration credentials.
 - Loki uses local filesystem storage without high availability or distributed replication.
 - TLS, production authentication, access control and backup policies have not been implemented.
@@ -796,11 +789,24 @@ The implementation is a development and assessment environment, not a production
 
 With additional development time, I would:
 - Configure a persistent and predictable Nomad client data directory.
-- Automate Promtail discovery of Nomad allocation logs.
+- Consider Nomad service discovery or a dedicated log agent for more production-grade log collection.
 - Introduce production-grade Nomad and Consul clusters.
 - Secure Grafana and Loki with proper authentication and TLS.
 - Implement monitoring alerts, automated backups and log retention policies.
 - Extend CI/CD with image vulnerability scanning and deployment automation.
+
+### Assessment Evidence
+
+The following files preserve the verification evidence collected during the assessment:
+
+| Evidence file | What it demonstrates |
+|---|---|
+| `docs/evidence/sysinfo-output.txt` | WSL2 system information, disk and memory usage, and Docker daemon status. |
+| `docs/evidence/application-health-check.txt` | NGINX application health endpoint returning HTTP 200 and `healthy`. |
+| `docs/evidence/consul-health-check.json` | Consul service registration and passing NGINX HTTP health check. |
+| `docs/screenshots/grafana-loki-explore.png` | Grafana Explore displaying the queried NGINX HTTP 404 access logs. |
+
+These are retained assessment records from their respective verification dates; they are not a claim of current live service status.
 
 ### Final Verification
 
@@ -808,8 +814,6 @@ The project was tested through local Docker builds, application health checks, G
 
 The repository contains the implementation, configuration files, scripts and documentation required to understand and reproduce the assessment.
 
-
-**Important:** These limitations are honest disclosures, not failures. They demonstrate that you understand the difference between a working development environment and a production deployment.
 
 ## Author
 
