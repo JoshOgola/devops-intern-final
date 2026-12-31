@@ -17,7 +17,7 @@ services:
     command: -config.file=/etc/promtail/promtail-config.yaml
     volumes:
       - ./promtail-config.yaml:/etc/promtail/promtail-config.yaml:ro
-      - /tmp/NomadClient3408264778:/var/log/nomad:ro
+      - ${NOMAD_ALLOC_DIR:?Set NOMAD_ALLOC_DIR to your Nomad allocation directory}:/var/log/nomad:ro
       - promtail-positions:/tmp
     depends_on:
       - loki

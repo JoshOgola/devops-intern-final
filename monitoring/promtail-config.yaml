@@ -1,4 +1,3 @@
-
 server:
   http_listen_port: 9080
   grpc_listen_port: 0
@@ -18,7 +17,6 @@ scrape_configs:
           job: nginx
           container: nginx
           service: nginx-app
-          nomad_alloc_id: d515b2b4-4e0b-01be-85cb-20e97d6827bf
           stream: stdout
           __path__: /var/log/nomad/*/alloc/logs/nginx.stdout.*
 
@@ -30,6 +28,5 @@ scrape_configs:
           job: nginx
           container: nginx
           service: nginx-app
-          nomad_alloc_id: d515b2b4-4e0b-01be-85cb-20e97d6827bf
           stream: stderr
           __path__: /var/log/nomad/*/alloc/logs/nginx.stderr.*

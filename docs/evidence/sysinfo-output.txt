@@ -1,0 +1,22 @@
+==================================
+       SYSTEM INFORMATION
+==================================
+Current User: Josh-SpringerCapital
+Effective UID: 1002
+Hostname: devops-joshua-aurora
+Kernel Release: 6.18.58.1-microsoft-standard-WSL2
+System Date: 2026-12-27T20:59:32+01:00
+
+Disk Usage:
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdd       1007G  3.1G  953G   1% /
+
+Memory Usage:
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       1.5Gi        62Mi        86Mi       2.5Gi       2.3Gi
+Swap:          1.0Gi       148Mi       875Mi
+
+Docker Daemon Status:
+Docker daemon is running
+Docker Server Version: 29.10.2
+==================================
